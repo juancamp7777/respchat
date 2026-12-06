@@ -2,144 +2,674 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>respchat</title>
+<script>
+  document.documentElement.dataset.theme = localStorage.getItem('rc_theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+</script>
 <style>
-:root{--g:#00ff66;--dim:#0a7a3a}
-*{box-sizing:border-box}
-html,body{margin:0;height:100%;background:#000;color:var(--g);font:14px/1.45 ui-monospace,Menlo,Consolas,monospace}
-#app{display:flex;flex-direction:column;height:100%}
-header{padding:8px 12px;border-bottom:1px solid var(--dim);display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-header b{font-size:16px}#ch{color:#fff}#st{margin-left:auto;color:var(--dim)}
-#log{flex:1;overflow-y:auto;padding:10px 12px;white-space:pre-wrap;word-break:break-word}
-.sys{color:#888}.me{color:#ff0}.ts{color:var(--dim)}.nick{color:#0cf}
-form{display:flex;border-top:1px solid var(--dim)}
-#in{flex:1;background:#000;color:var(--g);border:0;padding:14px 12px;font:inherit;outline:none}
-button{background:#000;color:var(--g);border:0;border-left:1px solid var(--dim);padding:0 18px;font:inherit;cursor:pointer}
+:root{
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI","Helvetica Neue",Inter,Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,"Cascadia Mono",Menlo,Consolas,monospace;
+  --bg:#f2f2f7;--win:#ffffff;--side:rgba(246,246,248,.78);--card:#ffffff;--elev:#ffffff;
+  --fill:rgba(120,120,128,.12);--fill2:rgba(120,120,128,.07);--line:rgba(60,60,67,.12);
+  --text:#1d1d1f;--mut:#6e6e73;--ter:#a1a1a6;
+  --acc:#007aff;--acc-soft:rgba(0,122,255,.12);--g:#34c759;--rd:#ff3b30;--ye:#ff9500;--cy:#007aff;
+  --in:#e9e9eb;--in-text:#1d1d1f;--out:#007aff;
+  --sh:0 1px 2px rgba(0,0,0,.04),0 6px 20px rgba(0,0,0,.06);--sh-lg:0 24px 60px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.06);
+}
+[data-theme=dark]{
+  --bg:#000;--win:#1c1c1e;--side:rgba(30,30,32,.78);--card:#2c2c2e;--elev:#2c2c2e;
+  --fill:rgba(118,118,128,.24);--fill2:rgba(118,118,128,.14);--line:rgba(84,84,88,.45);
+  --text:#f5f5f7;--mut:#98989d;--ter:#636366;
+  --acc:#0a84ff;--acc-soft:rgba(10,132,255,.2);--g:#30d158;--rd:#ff453a;--ye:#ffd60a;--cy:#0a84ff;
+  --in:#2c2c2e;--in-text:#f5f5f7;--out:#0a84ff;
+  --sh:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);--sh-lg:0 24px 60px rgba(0,0,0,.6);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.45 var(--font);-webkit-font-smoothing:antialiased;letter-spacing:-.01em}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;flex:0 0 auto}
+button{font:inherit;color:var(--acc);background:var(--fill2);border:0;padding:6px 12px;cursor:pointer;border-radius:8px;transition:background .15s,transform .1s}
+button:hover{background:var(--fill)}
+button:active{transform:scale(.97)}
+button.on,button.pri{background:var(--acc);color:#fff}
+button.danger{color:var(--rd)}
+.ib{background:transparent;padding:6px;border-radius:8px;color:var(--mut);display:inline-grid;place-items:center}
+.ib:hover{background:var(--fill2);color:var(--text)}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:var(--fill);border-radius:10px;border:3px solid transparent;background-clip:content-box}
+#app{display:grid;grid-template-columns:272px 1fr 380px;grid-template-rows:52px 1fr;height:100%;background:var(--win)}
+header{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--side);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);position:relative;z-index:30}
+.logo{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;letter-spacing:-.02em}
+.logo i{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#5ac8fa,#007aff);display:grid;place-items:center;color:#fff;box-shadow:0 1px 3px rgba(0,122,255,.4)}
+.logo i svg{width:15px;height:15px}
+#hstat{margin-left:auto;display:flex;gap:6px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:6px;background:var(--fill2);color:var(--mut);font-size:12px;padding:4px 10px;border-radius:20px;font-variant-numeric:tabular-nums}
+.pill b{color:var(--text);font-weight:600}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--g);box-shadow:0 0 0 3px color-mix(in srgb,var(--g) 25%,transparent)}
+.mob{display:none}
+aside{background:var(--side);overflow-y:auto;padding:16px 12px}
+#left{border-right:1px solid var(--line)}
+#right{border-left:1px solid var(--line);display:flex;flex-direction:column;padding:0;background:var(--bg)}
+h3{font-size:11px;color:var(--mut);letter-spacing:.02em;text-transform:uppercase;margin:22px 8px 8px;font-weight:600}
+h3:first-child{margin-top:0}
+.card{background:var(--card);padding:14px;border-radius:14px;box-shadow:var(--sh)}
+.me-row{display:flex;align-items:center;gap:10px}
+.avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:600;font-size:13px;flex:0 0 auto;text-transform:uppercase}
+.avatar.lg{width:40px;height:40px;font-size:16px}
+.avatar.sm{width:22px;height:22px;font-size:10px}
+#mynick{font-weight:600;font-size:14px}
+.fp{color:var(--mut);font-size:11.5px;font-family:var(--mono);word-break:break-all;margin-top:2px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.card .row{flex-wrap:nowrap}.card .row button{flex:1;justify-content:center;padding:6px 6px}
+.row button{font-size:12.5px;padding:6px 10px;display:inline-flex;align-items:center;gap:5px}
+.item{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;cursor:pointer;color:var(--text);font-size:13.5px}
+.item:hover{background:var(--fill2)}
+.item.act{background:var(--acc);color:#fff}
+.item.act .sz,.item.act .x{color:rgba(255,255,255,.8)}
+.item .hash{color:var(--mut);font-weight:500}.item.act .hash{color:#fff}
+.item .sz{color:var(--ter);font-size:11.5px}
+.item .n{margin-left:auto;background:var(--acc);color:#fff;font-size:11px;font-weight:600;min-width:20px;text-align:center;padding:1px 6px;border-radius:10px}
+.item.act .n{background:#fff;color:var(--acc)}
+.item .x{margin-left:auto;color:var(--ter);font-size:11px;opacity:0;padding:2px 4px;border-radius:5px}
+.item:hover .x{opacity:1}
+.item .n+.x{margin-left:4px}
+.lvl{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lvl button{background:var(--card);color:var(--text);text-align:left;padding:10px 12px;border-radius:12px;box-shadow:var(--sh);display:flex;gap:8px;align-items:flex-start;font-weight:500}
+.lvl button svg{color:var(--acc);margin-top:1px}
+.lvl button:last-child{grid-column:1/-1}
+.lvl small{display:block;color:var(--mut);font-size:11px;font-weight:400}
+.empty{color:var(--ter);font-size:12.5px;padding:6px 10px}
+main{display:flex;flex-direction:column;min-width:0;background:var(--win)}
+#chead{padding:12px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;min-height:62px}
+#ctitle{font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
+#ctitle .sz{font-weight:400;color:var(--mut);font-size:12px;background:var(--fill2);padding:2px 8px;border-radius:10px}
+#csub{color:var(--mut);font-size:12px}
+#log{flex:1;overflow-y:auto;padding:16px 20px 8px}
+.sep{text-align:center;color:var(--ter);font-size:11.5px;font-weight:500;margin:14px 0 8px}
+.m{display:flex;flex-direction:column;align-items:flex-start;margin-top:2px;cursor:pointer}
+.m.first{margin-top:10px}
+.m .who{font-size:11.5px;color:var(--mut);margin:0 0 3px 42px;font-weight:500}
+.m .who b{font-weight:600}
+.m .line{display:flex;align-items:flex-end;gap:8px;max-width:min(78%,620px)}
+.m .gap{width:32px;flex:0 0 32px}
+.bub{background:var(--in);color:var(--in-text);padding:8px 13px;border-radius:18px;white-space:pre-wrap;word-break:break-word;line-height:1.38;font-size:14.5px;transition:box-shadow .15s}
+.m.mine{align-items:flex-end}
+.m.mine .bub{background:var(--out);color:#fff}
+.m.mine .bub a{color:#fff!important;text-decoration:underline}
+.m.ment .bub{box-shadow:0 0 0 2px var(--ye)}
+.m.sel .bub{box-shadow:0 0 0 2px var(--acc),0 0 0 5px var(--acc-soft)}
+.m.mine.sel .bub{box-shadow:0 0 0 2px var(--win),0 0 0 4px var(--acc)}
+.m:hover .bub{filter:brightness(.97)}
+[data-theme=dark] .m:hover .bub{filter:brightness(1.12)}
+.ack{color:var(--ter);font-size:11px;margin:3px 4px 0;font-weight:500}
+.ack.ok{color:var(--mut)}
+.at{font-weight:600;color:var(--ye)}
+.m.mine .at{color:#fff}
+.sys{color:var(--mut);font-size:12px;white-space:pre-wrap;text-align:center;margin:10px auto;max-width:560px;background:var(--fill2);padding:6px 12px;border-radius:12px;width:fit-content}
+.sys.help{text-align:left;font-family:var(--mono);font-size:11.5px}
+.lock{color:var(--acc)}
+#composer{padding:10px 16px 16px;position:relative}
+#hint{display:none;position:absolute;left:16px;right:16px;bottom:64px;background:var(--elev);border-radius:14px;box-shadow:var(--sh-lg);padding:6px;font-size:13px;border:1px solid var(--line)}
+#hint div{padding:7px 10px;border-radius:8px;color:var(--mut)}
+#hint div:first-child{background:var(--acc-soft)}
+#hint b{color:var(--text);font-family:var(--mono);font-weight:600;margin-right:6px}
+form{display:flex;align-items:center;gap:8px;background:var(--fill2);border:1px solid var(--line);border-radius:22px;padding:4px 4px 4px 16px;transition:border-color .15s,box-shadow .15s}
+form:focus-within{border-color:var(--acc);box-shadow:0 0 0 4px var(--acc-soft)}
+#in{flex:1;background:transparent;color:var(--text);border:0;padding:8px 0;font:15px var(--font);outline:none}
+#in::placeholder{color:var(--ter)}
+#send{width:32px;height:32px;border-radius:50%;padding:0;display:grid;place-items:center;background:var(--acc);color:#fff}
+#send svg{width:16px;height:16px;stroke-width:2.4}
+.seg{display:flex;margin:12px;padding:2px;background:var(--fill);border-radius:9px}
+.seg button{flex:1;background:transparent;color:var(--text);padding:6px 0;font-size:12.5px;font-weight:500;border-radius:7px}
+.seg button.on{background:var(--elev);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12),0 1px 1px rgba(0,0,0,.04)}
+[data-theme=dark] .seg button.on{background:#636366}
+.pane{display:none;padding:0 14px 20px;overflow-y:auto;flex:1}
+.pane.on{display:block}
+.pane h3{margin-left:4px}
+.group{background:var(--card);border-radius:14px;box-shadow:var(--sh);overflow:hidden}
+.note{color:var(--mut);font-size:12px;padding:8px 4px 0;margin:0}
+#radar{position:relative;height:250px;border-radius:14px;overflow:hidden;background:
+  radial-gradient(circle at 50% 50%,transparent 0 59px,var(--line) 60px,transparent 61px 119px,var(--line) 120px,transparent 121px),var(--card);box-shadow:var(--sh)}
+#radar::before{content:"";position:absolute;left:50%;top:50%;width:440px;height:440px;margin:-220px;background:conic-gradient(from 0deg,var(--acc-soft),transparent 22%);border-radius:50%;animation:sp 5s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.node{position:absolute;transform:translate(-50%,-50%);font-size:10.5px;text-align:center;color:var(--mut);white-space:nowrap;font-weight:500}
+.node i{display:block;margin:0 auto 4px;width:12px;height:12px;border-radius:50%;background:var(--rd);border:2px solid var(--card);box-shadow:0 0 0 1px var(--line)}
+.node.up i{background:var(--g)}
+.node.me{color:var(--text);font-weight:600}
+.node.me i{width:22px;height:22px;background:var(--acc);box-shadow:0 0 0 6px var(--acc-soft)}
+.pk{position:absolute;width:8px;height:8px;border-radius:50%;margin:-4px;pointer-events:none;border:1.5px solid var(--card)}
+.pk.out{background:var(--acc)}
+.pk.in{background:var(--g)}
+table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+td,th{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left}
+tr:last-child td{border-bottom:0}
+th{color:var(--mut);font-weight:500;font-size:11.5px}
+#wire{font:11px/1.6 var(--mono);max-height:200px;overflow-y:auto;padding:10px 12px}
+#wire div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w-o{color:var(--acc)}.w-i{color:var(--g)}
+pre{background:var(--card);box-shadow:var(--sh);padding:12px;font:11px/1.55 var(--mono);overflow-x:auto;white-space:pre-wrap;word-break:break-all;border-radius:14px;margin:0;color:var(--text)}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-bottom:1px solid var(--line);font-size:13px}
+.chk:last-child{border-bottom:0}
+.chk::before{flex:0 0 20px;height:20px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:11px;font-weight:700}
+.chk.ok::before{content:"✓";background:var(--g)}.chk.bad::before{content:"✕";background:var(--rd)}
+.step{display:flex;gap:12px;padding:12px;border-bottom:1px solid var(--line)}
+.step:last-child{border-bottom:0}
+.step>b{flex:0 0 26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:#fff;font-size:12.5px}
+.step>div{font-weight:600;font-size:13.5px}
+.step p b{color:var(--text);font-weight:600}
+.step p{margin:3px 0 0;color:var(--mut);font-size:12.5px;font-weight:400;line-height:1.5}
+.flow{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:11px;margin:0 0 4px;text-align:center}
+.flow div{background:var(--card);box-shadow:var(--sh);padding:10px 2px 8px;border-radius:12px;flex:1;color:var(--mut);font-weight:500}
+.flow div svg{width:20px;height:20px;color:var(--acc);margin-bottom:4px}
+.flow span{color:var(--ter)}
+.vs td:nth-child(2){color:var(--mut)}.vs td:nth-child(3){color:var(--acc);font-weight:500}
+#pop{position:fixed;display:none;background:var(--side);backdrop-filter:saturate(180%) blur(24px);-webkit-backdrop-filter:saturate(180%) blur(24px);border:1px solid var(--line);box-shadow:var(--sh-lg);z-index:50;padding:5px;border-radius:12px;min-width:210px}
+#pop .ph{padding:6px 10px 8px;font-weight:600;font-size:13px;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);margin-bottom:4px}
+#pop button{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:transparent;color:var(--text);margin:1px 0;font-size:13px;padding:7px 10px;border-radius:7px}
+#pop button:hover{background:var(--acc);color:#fff}
+#pop button.danger{color:var(--rd)}#pop button.danger:hover{background:var(--rd);color:#fff}
+#tour{position:fixed;inset:0;background:rgba(0,0,0,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:none;place-items:center;z-index:60}
+#tour .box{width:min(460px,92vw);background:var(--elev);box-shadow:var(--sh-lg);padding:32px 28px 22px;border-radius:22px;text-align:center;animation:pop .35s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes pop{from{opacity:0;transform:scale(.94)}}
+#tour .ti{width:60px;height:60px;border-radius:16px;margin:0 auto 16px;background:linear-gradient(135deg,#5ac8fa,#007aff);display:grid;place-items:center;color:#fff;box-shadow:0 8px 20px rgba(0,122,255,.35)}
+#tour .ti svg{width:30px;height:30px}
+#tour h2{margin:0 0 8px;font-size:22px;letter-spacing:-.02em}
+#tour p{color:var(--mut);line-height:1.55;margin:0;font-size:14.5px;min-height:90px}
+#tour .dots{display:flex;gap:6px;margin:18px 0;justify-content:center}
+#tour .dots i{width:7px;height:7px;border-radius:50%;background:var(--fill)}
+#tour .dots i.on{background:var(--acc);width:20px;border-radius:4px;transition:width .2s}
+#tour .row{justify-content:center}
+#tour .row button{padding:10px 22px;border-radius:12px;font-size:14px;font-weight:500}
+#tour #tnext{min-width:150px}
+@media(max-width:1100px){#app{grid-template-columns:250px 1fr}#right{display:none}#app.sr #right{display:flex;position:fixed;right:0;top:52px;bottom:0;width:min(380px,94vw);z-index:40;box-shadow:var(--sh-lg)}.mob.r{display:inline-grid}}
+@media(max-width:720px){#app{grid-template-columns:1fr}#left{display:none}#app.sl #left{display:block;position:fixed;left:0;top:52px;bottom:0;width:min(290px,88vw);z-index:40;box-shadow:var(--sh-lg);background:var(--win)}.mob{display:inline-grid}#hstat .hide{display:none}.m .line{max-width:88%}}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-side" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5M12 18h.01"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M5 12a7 7 0 0 1 14 0M8 12a4 4 0 0 1 8 0"/><circle cx="12" cy="12" r="1"/><path d="M12 13v8"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-8-8"/><path d="M8 12l3 3 9-9"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-at" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></symbol>
+  <symbol id="i-block" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></symbol>
+</svg>
 <div id="app">
-  <header><b>respchat</b><span>@<span id="nk"></span></span><span id="ch">sin canal</span><span id="st">conectando…</span></header>
-  <div id="log"></div>
-  <form id="f"><input id="in" autocomplete="off" placeholder="mensaje o /help"><button>enviar</button></form>
+  <header>
+    <button class="ib mob" id="tl" title="barra lateral"><svg class="i"><use href="#i-side"/></svg></button>
+    <div class="logo"><i><svg class="i"><use href="#i-chat"/></svg></i>respchat</div>
+    <div id="hstat">
+      <span class="pill"><span class="dot" id="hdot"></span>Relays <b id="hr">0/0</b></span>
+      <span class="pill hide">↑ <b id="htx">0</b></span>
+      <span class="pill hide">↓ <b id="hrx">0</b></span>
+      <span class="pill hide"><svg class="i" style="width:12px;height:12px"><use href="#i-lock"/></svg> NIP-44</span>
+      <button class="ib" id="btheme" title="modo claro / oscuro"><svg class="i"><use href="#i-moon"/></svg></button>
+    </div>
+    <button class="ib mob r" id="tr" title="cómo funciona"><svg class="i"><use href="#i-info"/></svg></button>
+  </header>
+
+  <aside id="left">
+    <h3>Tu identidad</h3>
+    <div class="card">
+      <div class="me-row"><span class="avatar lg" id="myav"></span><div style="min-width:0"><div id="mynick"></div><div class="fp" id="myfp"></div></div></div>
+      <div class="row"><button id="bnick"><svg class="i"><use href="#i-edit"/></svg>Apodo</button><button id="bkeep"></button><button id="bpanic" class="danger"><svg class="i"><use href="#i-warn"/></svg>Pánico</button></div>
+    </div>
+
+    <h3>Unirme a mi zona</h3>
+    <div class="lvl" id="lvls"></div>
+
+    <h3>Canales</h3>
+    <div id="chlist"></div>
+    <div class="row" style="margin-top:6px"><button id="bjoin" class="ib" style="color:var(--acc);gap:6px;display:inline-flex;font-size:13px"><svg class="i"><use href="#i-plus"/></svg>Unirme por código</button></div>
+
+    <h3>Privados</h3>
+    <div id="dmlist"><div class="empty">Toca el nombre de alguien en el chat para escribirle en privado.</div></div>
+  </aside>
+
+  <main>
+    <div id="chead"><div><div id="ctitle">Sin canal</div><div id="csub">Únete a tu zona o escribe /help</div></div></div>
+    <div id="log"></div>
+    <div id="composer">
+      <div id="hint"></div>
+      <form id="f"><input id="in" autocomplete="off" placeholder="Mensaje  ·  escribe / para comandos"><button id="send" title="enviar"><svg class="i"><use href="#i-up"/></svg></button></form>
+    </div>
+  </main>
+
+  <aside id="right">
+    <div class="seg tabs"><button data-t="red" class="on">Red</button><button data-t="insp">Inspector</button><button data-t="guia">Cómo funciona</button></div>
+
+    <div class="pane on" id="p-red">
+      <div id="radar"></div>
+      <p class="note"><b style="color:var(--acc)">●</b> lo que envías &nbsp; <b style="color:var(--g)">●</b> lo que llega. Cada punto es un mensaje viajando entre tú y un servidor (relay).</p>
+      <h3>Relays</h3>
+      <div class="group"><table><thead><tr><th>Servidor</th><th>Estado</th><th>↑</th><th>↓</th><th>ms</th></tr></thead><tbody id="rtab"></tbody></table></div>
+      <h3>Tráfico en vivo</h3>
+      <div class="group"><div id="wire"></div></div>
+    </div>
+
+    <div class="pane" id="p-insp">
+      <h3>Inspector de mensajes</h3>
+      <div id="insp"><div class="group" style="padding:20px;text-align:center;color:var(--mut)"><svg class="i" style="width:32px;height:32px;color:var(--ter);margin-bottom:8px"><use href="#i-eye"/></svg><br>Toca cualquier mensaje del chat y aquí verás el paquete real que viajó por la red, con la verificación de su firma paso a paso.</div></div>
+    </div>
+
+    <div class="pane" id="p-guia">
+      <h3>El viaje de un mensaje</h3>
+      <div class="flow"><div><svg class="i"><use href="#i-edit"/></svg><br>Escribes</div><span>›</span><div><svg class="i"><use href="#i-key"/></svg><br>Firmas</div><span>›</span><div><svg class="i"><use href="#i-wave"/></svg><br>Relays</div><span>›</span><div><svg class="i"><use href="#i-check"/></svg><br>Verifican</div><span>›</span><div><svg class="i"><use href="#i-eye"/></svg><br>Leen</div></div>
+      <h3>Paso a paso</h3>
+      <div class="group">
+      <div class="step"><b>1</b><div>Identidad sin cuenta<p>Al abrir la página tu navegador crea un par de llaves: una secreta (solo tuya, nunca sale de aquí) y una pública (tu "huella", la que ven los demás). No hay correo, teléfono ni contraseña.</p></div></div>
+      <div class="step"><b>2</b><div>Tu zona es un código<p>Tu ubicación se convierte en un <b>geohash</b>: un código corto que representa una cuadrícula del mapa. Menos letras = zona más grande. Nunca se envían tus coordenadas, solo ese código.</p></div></div>
+      <div class="step"><b>3</b><div>Firmas cada mensaje<p>Cada mensaje se empaqueta como un "evento" y se firma con tu llave secreta. Nadie puede falsificarlo ni modificarlo sin que se note.</p></div></div>
+      <div class="step"><b>4</b><div>Lo reparten los relays<p>El evento se manda a varios servidores públicos de la red <b>Nostr</b> a la vez. Si uno cae, los demás siguen. Ninguno es dueño del chat. Son mensajes <b>efímeros</b>: los relays los reenvían pero no los guardan.</p></div></div>
+      <div class="step"><b>5</b><div>Los demás verifican<p>Quien esté suscrito al mismo código de zona recibe el evento, comprueba la firma y lo muestra. Los mensajes falsos se descartan.</p></div></div>
+      <div class="step"><b>6</b><div>Privados cifrados<p>Los mensajes privados se cifran con <b>NIP-44</b> (ChaCha20 + HMAC) usando una llave compartida que solo tú y la otra persona pueden calcular. El relay solo ve ruido.</p></div></div>
+      </div>
+      <h3>Tamaño de las zonas</h3>
+      <div class="group"><table id="gtab"></table></div>
+      <h3>respchat vs bitchat</h3>
+      <div class="group"><table class="vs">
+        <tr><th></th><th>bitchat</th><th>respchat</th></tr>
+        <tr><td>Instalar app</td><td>sí (iOS/macOS)</td><td>no, cualquier navegador</td></tr>
+        <tr><td>Android / Windows / Linux</td><td>limitado</td><td>todos</td></tr>
+        <tr><td>Varios canales a la vez</td><td>uno</td><td>sí, con contador</td></tr>
+        <tr><td>Ver la red en vivo</td><td>no</td><td>radar + tráfico</td></tr>
+        <tr><td>Confirmación por relay</td><td>no</td><td>sí</td></tr>
+        <tr><td>Inspector de firma</td><td>no</td><td>sí</td></tr>
+        <tr><td>Malla Bluetooth sin internet</td><td>sí</td><td style="color:var(--mut)">no (el navegador no lo permite)</td></tr>
+      </table></div>
+      <div class="row" style="margin-top:16px;justify-content:center"><button id="btour">Ver el tutorial otra vez</button></div>
+    </div>
+  </aside>
 </div>
+
+<div id="pop"></div>
+<div id="tour"><div class="box"><div class="ti" id="ticon"></div><h2 id="tt"></h2><p id="tp"></p><div class="dots" id="td"></div><div class="row"><button id="tskip">Saltar</button><button id="tnext" class="pri">Siguiente</button></div></div></div>
+
 <script type="module">
-import { generateSecretKey, getPublicKey, finalizeEvent, verifyEvent } from 'https://esm.sh/nostr-tools@2.7.0/pure';
+import { generateSecretKey, getPublicKey, finalizeEvent, verifyEvent, getEventHash } from 'https://esm.sh/nostr-tools@2.7.0/pure';
+import * as nip44 from 'https://esm.sh/nostr-tools@2.7.0/nip44';
 
-const RELAYS = ['wss://relay.damus.io','wss://nos.lol','wss://relay.primal.net','wss://offchain.pub'];
-const KIND = 20000; // evento efímero de canal geohash
-const $ = id => document.getElementById(id), log = $('log');
-
-let sk = generateSecretKey(), pk = getPublicKey(sk);
-let nick = localStorage.getItem('bc_nick') || 'anon' + Math.floor(1000 + Math.random()*9000);
-let channel = null, subId = null;
-const sockets = [], seen = new Set(), blocked = new Set(), peers = new Map();
-$('nk').textContent = nick;
-
-const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const RELAYS = ['wss://relay.damus.io','wss://nos.lol','wss://relay.primal.net','wss://offchain.pub','wss://relay.nostr.band'];
+const KIND = 20000;     // canal por geohash (mismo formato que bitchat)
+const DMKIND = 20004;   // privado cifrado nip44 (entre usuarios de respchat)
+const LEVELS = [['bloque',7,'~150 m'],['barrio',6,'~1 km'],['ciudad',5,'~5 km'],['provincia',4,'~40 km'],['región',2,'~1250 km']];
+const $ = id => document.getElementById(id);
+const hex = b => [...b].map(x => x.toString(16).padStart(2,'0')).join('');
+const unhex = h => new Uint8Array(h.match(/../g).map(x => parseInt(x,16)));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const hhmm = ts => new Date(ts*1000).toTimeString().slice(0,5);
-function line(html, cls=''){ const d=document.createElement('div'); d.className=cls; d.innerHTML=html; log.appendChild(d); log.scrollTop=log.scrollHeight; }
-const sys = t => line('* ' + esc(t), 'sys');
+const now = () => Math.floor(Date.now()/1000);
+const dayLabel = ts => { const d = new Date(ts*1000), t = new Date(); return d.toDateString() === t.toDateString() ? 'Hoy' : d.toLocaleDateString('es', { weekday:'short', day:'numeric', month:'short' }); };
+const color = pk => `hsl(${parseInt(pk.slice(0,6),16)%360} 62% 52%)`;
+const ico = (n, st='') => `<svg class="i" style="${st}"><use href="#i-${n}"/></svg>`;
+const avatar = (p, cls='') => `<span class="avatar ${cls}" data-pk="${p}" style="background:${color(p)}">${esc((names.get(p) || (p===pk?nick:'a'))[0])}</span>`;
 
-// ---- geohash ----
+// ---------- estado ----------
+let sk = localStorage.getItem('rc_sk') ? unhex(localStorage.getItem('rc_sk')) : generateSecretKey();
+let pk = getPublicKey(sk);
+let nick = localStorage.getItem('rc_nick') || 'anon' + Math.floor(1000 + Math.random()*9000);
+const chans = new Map();   // geohash -> {sub, msgs, unread, peers}
+const dms = new Map();     // pubkey -> {msgs, unread, who}
+const names = new Map();   // pubkey -> nick
+const events = new Map();  // id -> evento (para inspector)
+const acks = new Map();    // id -> Set(relays)
+const blocked = new Set(JSON.parse(localStorage.getItem('rc_blk') || '[]'));
+const relays = new Map();  // url -> {ws, up, tx, rx, lat, sent:Map}
+let active = null, selId = null, dmSub = 'dm' + Math.random().toString(36).slice(2,8), TX = 0, RX = 0;
+
+const whoOf = p => (names.get(p) || 'anon') + '#' + p.slice(-4);
+
+// ---------- geohash ----------
 const B32 = '0123456789bcdefghjkmnpqrstuvwxyz';
 function geohash(lat, lon, p){
   let la=[-90,90], lo=[-180,180], h='', bit=0, ch=0, even=true;
   while(h.length < p){
     const r = even ? lo : la, v = even ? lon : lat, m = (r[0]+r[1])/2;
     if(v >= m){ ch=(ch<<1)|1; r[0]=m; } else { ch=ch<<1; r[1]=m; }
-    even = !even;
-    if(++bit === 5){ h += B32[ch]; bit=0; ch=0; }
+    even = !even; if(++bit === 5){ h += B32[ch]; bit=0; ch=0; }
   }
   return h;
 }
-const validGh = g => /^[0-9b-hjkmnp-z]{2,8}$/.test(g);
-const LEVELS = { bloque:7, barrio:6, ciudad:5, provincia:4, region:2 };
+const validGh = g => /^[0-9b-hjkmnp-z]{1,8}$/.test(g);
+const ghSize = g => (LEVELS.find(l => l[1] === g.length) || [,,['~5000 km','~600 km','~150 km','~40 km','~5 km','~1 km','~150 m','~40 m'][g.length-1]])[2];
 
-// ---- relays ----
-const openSocks = () => sockets.filter(s => s.readyState === 1);
-const status = () => $('st').textContent = openSocks().length + '/' + RELAYS.length + ' relays';
-function req(ws){
-  ws.send(JSON.stringify(['REQ', subId, { kinds:[KIND], '#g':[channel], since: Math.floor(Date.now()/1000) - 3600, limit: 100 }]));
+// ---------- radar ----------
+const radar = $('radar'), pos = new Map();
+function drawRadar(){
+  radar.querySelectorAll('.node').forEach(n => n.remove());
+  const me = document.createElement('div'); me.className='node me'; me.style.left='50%'; me.style.top='50%'; me.innerHTML='<i></i>tú'; radar.appendChild(me);
+  RELAYS.forEach((u,i) => {
+    const a = -Math.PI/2 + i*2*Math.PI/RELAYS.length, x = 50 + 38*Math.cos(a), y = 50 + 38*Math.sin(a);
+    pos.set(u,[x,y]);
+    const n = document.createElement('div'); n.className='node'; n.id='n-'+i; n.style.left=x+'%'; n.style.top=y+'%';
+    n.innerHTML = '<i></i>' + u.replace('wss://','').replace(/^relay\./,''); radar.appendChild(n);
+  });
 }
-function connectOne(url){
-  const ws = new WebSocket(url); sockets.push(ws);
-  ws.onopen = () => { status(); if(channel) req(ws); };
-  ws.onmessage = e => { let m; try{ m = JSON.parse(e.data); }catch{ return; } if(m[0]==='EVENT' && m[1]===subId) onEvent(m[2]); };
+function packet(url, dir){
+  if(document.hidden) return;
+  const [x,y] = pos.get(url), d = document.createElement('div'); d.className = 'pk ' + dir; radar.appendChild(d);
+  const a = {left:'50%',top:'50%'}, b = {left:x+'%',top:y+'%'};
+  d.animate(dir==='out' ? [a,b] : [b,a], {duration:700, easing:'ease-in-out'}).onfinish = () => d.remove();
+}
+function wire(dir, url, txt){
+  const w = $('wire'), d = document.createElement('div'); d.className = dir==='out'?'w-o':'w-i';
+  d.textContent = (dir==='out'?'↑ ':'↓ ') + url.replace('wss://','').split('.')[0].padEnd(8) + ' ' + txt; w.prepend(d);
+  while(w.children.length > 60) w.lastChild.remove();
+}
+function relayTable(){
+  let up = 0;
+  $('rtab').innerHTML = RELAYS.map((u,i) => {
+    const r = relays.get(u) || {}; if(r.up) up++;
+    $('n-'+i)?.classList.toggle('up', !!r.up);
+    return `<tr><td>${u.replace('wss://','')}</td><td style="color:${r.up?'var(--g)':'var(--rd)'}">${r.up?'● Activo':'○ Caído'}</td><td>${r.tx||0}</td><td>${r.rx||0}</td><td>${r.lat??'–'}</td></tr>`;
+  }).join('');
+  $('hdot').style.background = up ? 'var(--g)' : 'var(--rd)';
+  $('hr').textContent = up + '/' + RELAYS.length; $('htx').textContent = TX; $('hrx').textContent = RX;
+}
+
+// ---------- relays ----------
+function rsend(url, msg){
+  const r = relays.get(url); if(!r?.up) return false;
+  r.ws.send(JSON.stringify(msg)); r.tx++; TX++; packet(url,'out');
+  wire('out', url, msg[0] + ' ' + (msg[0]==='EVENT' ? 'kind ' + msg[1].kind + ' ' + msg[1].id.slice(0,8) : msg[1]));
+  return true;
+}
+const subFilter = g => ({ kinds:[KIND], '#g':[g], since: now() - 3600, limit: 200 });
+function subscribeAll(url){
+  for(const [g,c] of chans) rsend(url, ['REQ', c.sub, subFilter(g)]);
+  rsend(url, ['REQ', dmSub, { kinds:[DMKIND], '#p':[pk], since: now() - 600 }]);
+}
+function connect(url){
+  const ws = new WebSocket(url), r = { ws, up:false, tx:0, rx:0, lat:null, sent:new Map(), ...(relays.get(url)||{}), ws };
+  r.up = false; relays.set(url, r);
+  ws.onopen = () => { r.up = true; relayTable(); subscribeAll(url); };
+  ws.onmessage = e => {
+    let m; try{ m = JSON.parse(e.data); }catch{ return; }
+    r.rx++; RX++; packet(url,'in');
+    if(m[0]==='EVENT'){ wire('in', url, 'EVENT kind ' + m[2]?.kind + ' ' + String(m[2]?.id).slice(0,8)); onEvent(m[2]); }
+    else if(m[0]==='OK'){ wire('in', url, 'OK ' + String(m[1]).slice(0,8) + ' ' + m[2]); onOk(url, m[1], m[2]); }
+    else wire('in', url, m[0] + ' ' + String(m[1]).slice(0,40));
+    relayTable();
+  };
   ws.onerror = () => {};
-  ws.onclose = () => { sockets.splice(sockets.indexOf(ws),1); status(); setTimeout(() => connectOne(url), 5000); };
+  ws.onclose = () => { r.up = false; relayTable(); setTimeout(() => connect(url), 5000); };
+}
+function broadcast(ev){
+  const t = performance.now(); let n = 0;
+  for(const u of RELAYS){ const r = relays.get(u); if(rsend(u, ['EVENT', ev])){ r.sent.set(ev.id, t); n++; } }
+  return n;
+}
+function onOk(url, id, ok){
+  const r = relays.get(url), t = r.sent.get(id);
+  if(t){ r.lat = Math.round(performance.now() - t); r.sent.delete(id); }
+  if(!ok) return;
+  if(!acks.has(id)) acks.set(id, new Set()); acks.get(id).add(url);
+  const el = document.querySelector(`[data-ack="${id}"]`);
+  if(el){ const n = acks.get(id).size; el.textContent = 'Entregado · ' + n + ' relay' + (n>1?'s':''); el.className = 'ack ok'; el.title = [...acks.get(id)].join('\n'); }
 }
 
-function join(g){
-  if(subId) openSocks().forEach(s => s.send(JSON.stringify(['CLOSE', subId])));
-  channel = g; subId = 'bc' + Math.random().toString(36).slice(2,10); peers.clear();
-  $('ch').textContent = '#' + g; location.hash = g;
-  openSocks().forEach(req);
-  sys('entraste a #' + g + ' (mensajes efímeros vía Nostr)');
-}
-
+// ---------- eventos ----------
+const seen = new Set();
 function onEvent(ev){
-  if(!ev || seen.has(ev.id)) return; seen.add(ev.id);
-  if(ev.kind !== KIND || !verifyEvent(ev)) return;
+  if(!ev || seen.has(ev.id)) return;
+  if(!verifyEvent(ev)) return; seen.add(ev.id);
+  events.set(ev.id, ev);
   const tag = k => (ev.tags.find(t => t[0]===k) || [])[1];
-  if(tag('g') !== channel) return;
-  const who = String(tag('n') || 'anon').slice(0,32) + '#' + ev.pubkey.slice(-4);
-  peers.set(ev.pubkey, { who, last: ev.created_at });
-  if(blocked.has(ev.pubkey)) return;
-  const mine = ev.pubkey === pk;
-  line(`<span class=ts>[${hhmm(ev.created_at)}]</span> <span class="${mine?'me':'nick'}">&lt;@${esc(who)}&gt;</span> ${esc(String(ev.content).slice(0,2000))}`);
+  if(ev.kind === KIND){
+    const g = tag('g'), c = chans.get(g); if(!c) return;
+    names.set(ev.pubkey, String(tag('n') || 'anon').slice(0,32));
+    c.peers.set(ev.pubkey, ev.created_at);
+    if(blocked.has(ev.pubkey)) return;
+    const msg = { id:ev.id, pk:ev.pubkey, ts:ev.created_at, text:String(ev.content).slice(0,2000) };
+    insertSorted(c.msgs, msg);
+    const isActive = active?.t==='ch' && active.id===g;
+    if(!isActive && ev.pubkey !== pk) c.unread++;
+    if(isActive) render(); else lists();
+    notify(msg, '#' + g);
+  } else if(ev.kind === DMKIND && tag('p') === pk && ev.pubkey !== pk){
+    if(blocked.has(ev.pubkey)) return;
+    let body; try{ body = JSON.parse(nip44.decrypt(ev.content, nip44.getConversationKey(sk, ev.pubkey))); }catch{ return; }
+    if(body.n) names.set(ev.pubkey, String(body.n).slice(0,32));
+    const d = dmOf(ev.pubkey), msg = { id:ev.id, pk:ev.pubkey, ts:ev.created_at, text:String(body.t||'').slice(0,2000), enc:true };
+    insertSorted(d.msgs, msg);
+    if(active?.t==='dm' && active.id===ev.pubkey) render(); else { d.unread++; lists(); }
+    notify(msg, 'privado', true);
+  }
+}
+const insertSorted = (a, m) => { a.push(m); a.sort((x,y) => x.ts - y.ts); if(a.length > 500) a.shift(); };
+const dmOf = p => { if(!dms.has(p)) dms.set(p, { msgs:[], unread:0 }); return dms.get(p); };
+
+function notify(m, where, force){
+  if(m.pk === pk) return;
+  const ment = m.text.toLowerCase().includes('@' + nick.toLowerCase());
+  if((ment || force) && document.hidden && Notification?.permission === 'granted') new Notification('respchat · ' + where, { body: whoOf(m.pk) + ': ' + m.text });
+}
+
+// ---------- acciones ----------
+function join(g, focus=true){
+  g = g.toLowerCase().replace('#','');
+  if(!validGh(g)) return sys('código de zona inválido');
+  if(!chans.has(g)){
+    chans.set(g, { sub:'ch' + Math.random().toString(36).slice(2,8), msgs:[], unread:0, peers:new Map() });
+    for(const u of RELAYS) rsend(u, ['REQ', chans.get(g).sub, subFilter(g)]);
+    saveChans();
+  }
+  if(focus) open('ch', g);
+}
+function leave(g){
+  const c = chans.get(g); if(!c) return;
+  for(const u of RELAYS) rsend(u, ['CLOSE', c.sub]);
+  chans.delete(g); saveChans();
+  if(active?.id === g){ const n = chans.keys().next().value; n ? open('ch', n) : (active = null, render()); } else lists();
+}
+const saveChans = () => localStorage.setItem('rc_chans', JSON.stringify([...chans.keys()]));
+
+function open(t, id){
+  active = { t, id };
+  if(t==='ch'){ chans.get(id).unread = 0; location.hash = id; } else dmOf(id).unread = 0;
+  $('app').classList.remove('sl');
+  render(); $('in').focus();
 }
 
 function send(text){
-  if(!channel) return sys('primero entra a un canal: /local o /j <geohash>');
-  const o = openSocks(); if(!o.length) return sys('sin relays conectados, reintentando…');
-  const ev = finalizeEvent({ kind:KIND, created_at:Math.floor(Date.now()/1000), tags:[['g',channel],['n',nick]], content:text }, sk);
-  const msg = JSON.stringify(['EVENT', ev]); o.forEach(s => s.send(msg)); onEvent(ev);
-}
-
-function local(level='ciudad'){
-  const p = LEVELS[level]; if(!p) return sys('niveles: ' + Object.keys(LEVELS).join(', '));
-  if(!navigator.geolocation) return sys('geolocalización no disponible, usa /j <geohash>');
-  sys('pidiendo ubicación (' + level + ')…');
-  navigator.geolocation.getCurrentPosition(
-    pos => join(geohash(pos.coords.latitude, pos.coords.longitude, p)),
-    err => sys('sin ubicación: ' + err.message + '. Usa /j <geohash>'),
-    { timeout:15000, maximumAge:600000 });
-}
-
-const findPeer = name => [...peers].find(([,v]) => v.who.toLowerCase().startsWith(name.toLowerCase().replace(/^@/,'')));
-
-const HELP = `comandos:
-  /local [bloque|barrio|ciudad|provincia|region]  canal de tu zona (por defecto ciudad)
-  /j <geohash>       entrar a un canal concreto (ej: /j d2g6)
-  /nick <nombre>     cambiar tu apodo
-  /who               quién ha hablado en este canal
-  /block <nick>      ocultar a alguien · /unblock <nick>
-  /clear             limpiar pantalla
-  /panic             borrar todo y generar identidad nueva`;
-
-function command(t){
-  const [c, ...a] = t.trim().split(/\s+/), arg = a.join(' ');
-  switch(c){
-    case '/help': return sys(HELP);
-    case '/local': return local(arg || 'ciudad');
-    case '/j': case '/join': { const g = arg.toLowerCase().replace('#',''); return validGh(g) ? join(g) : sys('geohash inválido (2-8 caracteres)'); }
-    case '/nick': if(!arg) return sys('uso: /nick <nombre>'); nick = arg.slice(0,32); localStorage.setItem('bc_nick', nick); $('nk').textContent = nick; return sys('ahora eres @' + nick);
-    case '/who': { const now = Date.now()/1000; const l = [...peers.values()].filter(p => now - p.last < 3600).map(p => '@' + p.who); return sys(l.length ? 'activos (1h): ' + l.join(', ') : 'nadie todavía'); }
-    case '/block': { const p = findPeer(arg); if(!p) return sys('no encontrado'); blocked.add(p[0]); return sys('bloqueado @' + p[1].who); }
-    case '/unblock': { const p = findPeer(arg); if(!p) return sys('no encontrado'); blocked.delete(p[0]); return sys('desbloqueado @' + p[1].who); }
-    case '/clear': log.innerHTML = ''; return;
-    case '/panic': sk = generateSecretKey(); pk = getPublicKey(sk); localStorage.clear(); nick = 'anon' + Math.floor(1000 + Math.random()*9000); $('nk').textContent = nick; log.innerHTML = ''; blocked.clear(); return sys('identidad nueva generada');
-    default: return sys('comando desconocido. /help');
+  if(!active) return sys('primero únete a una zona (panel izquierdo) o usa /j <código>');
+  if(active.t === 'ch'){
+    const ev = finalizeEvent({ kind:KIND, created_at:now(), tags:[['g',active.id],['n',nick]], content:text }, sk);
+    if(!broadcast(ev)) return sys('sin relays conectados, reintentando…');
+    onEvent(ev);
+  } else {
+    const ev = finalizeEvent({ kind:DMKIND, created_at:now(), tags:[['p',active.id]],
+      content: nip44.encrypt(JSON.stringify({ n:nick, t:text }), nip44.getConversationKey(sk, active.id)) }, sk);
+    if(!broadcast(ev)) return sys('sin relays conectados, reintentando…');
+    events.set(ev.id, ev); seen.add(ev.id);
+    insertSorted(dmOf(active.id).msgs, { id:ev.id, pk, ts:ev.created_at, text, enc:true }); render();
   }
 }
 
-$('f').onsubmit = e => { e.preventDefault(); const t = $('in').value.trim(); $('in').value = ''; if(!t) return; t.startsWith('/') ? command(t) : send(t); };
+function local(lv){
+  const L = LEVELS.find(l => l[0].startsWith(lv)); if(!L) return sys('niveles: ' + LEVELS.map(l=>l[0]).join(', '));
+  if(!navigator.geolocation) return sys('tu navegador no da ubicación; usa /j <código>');
+  sys('📍 pidiendo ubicación (' + L[0] + ')… solo se usa para calcular el código, no se envía');
+  navigator.geolocation.getCurrentPosition(
+    p => join(geohash(p.coords.latitude, p.coords.longitude, L[1])),
+    e => sys('sin ubicación: ' + e.message + '. Usa /j <código>, por ejemplo /j d2g6'),
+    { timeout:15000, maximumAge:600000 });
+}
+function setNick(n){ n = n.trim().replace(/\s+/g,'_').slice(0,32); if(!n) return; nick = n; localStorage.setItem('rc_nick', nick); ident(); sys('ahora eres @' + nick); }
+function block(p){ blocked.add(p); localStorage.setItem('rc_blk', JSON.stringify([...blocked])); for(const c of chans.values()) c.msgs = c.msgs.filter(m => m.pk !== p); render(); sys('bloqueado @' + whoOf(p)); }
+function panic(){
+  localStorage.clear(); sk = generateSecretKey(); pk = getPublicKey(sk); nick = 'anon' + Math.floor(1000 + Math.random()*9000);
+  for(const g of [...chans.keys()]) leave(g); dms.clear(); blocked.clear(); events.clear(); active = null;
+  for(const u of RELAYS) rsend(u, ['CLOSE', dmSub]); dmSub = 'dm' + Math.random().toString(36).slice(2,8);
+  for(const u of RELAYS) rsend(u, ['REQ', dmSub, { kinds:[DMKIND], '#p':[pk], since: now() }]);
+  ident(); render(); sys('☢ todo borrado. Identidad nueva: @' + nick);
+}
+const findPeer = n => { n = n.replace(/^@/,'').toLowerCase(); return [...names.keys()].find(p => whoOf(p).toLowerCase().startsWith(n)); };
 
-RELAYS.forEach(connectOne);
-sys('respchat: chat efímero, sin cuentas. Escribe /local para unirte a tu zona o /help.');
-const h = location.hash.slice(1).toLowerCase(); if(validGh(h)) setTimeout(() => join(h), 800);
+// ---------- comandos ----------
+const CMDS = [
+  ['/local','[bloque|barrio|ciudad|provincia|región]','canal de tu zona'],
+  ['/j','<código>','entrar a un canal (ej: /j d2g6)'],
+  ['/leave','','salir del canal actual'],
+  ['/msg','<nick> <texto>','mensaje privado cifrado'],
+  ['/nick','<nombre>','cambiar tu apodo'],
+  ['/who','','quién habló en la última hora'],
+  ['/block','<nick>','ocultar a alguien'],
+  ['/clear','','limpiar pantalla'],
+  ['/panic','','borrar todo y nueva identidad'],
+  ['/help','','ver esta ayuda'],
+];
+function command(t){
+  const [c, ...a] = t.trim().split(/\s+/), arg = a.join(' ');
+  switch(c){
+    case '/help': return sys('comandos:\n' + CMDS.map(x => '  ' + (x[0]+' '+x[1]).padEnd(46) + x[2]).join('\n'));
+    case '/local': return local((arg || 'ciudad').toLowerCase());
+    case '/j': case '/join': return join(arg);
+    case '/leave': return active?.t==='ch' ? leave(active.id) : sys('no estás en un canal');
+    case '/nick': return arg ? setNick(arg) : sys('uso: /nick <nombre>');
+    case '/msg': { const p = findPeer(a[0]||''); if(!p) return sys('no encontrado'); open('dm', p); if(a.length>1) send(a.slice(1).join(' ')); return; }
+    case '/who': { if(active?.t!=='ch') return sys('entra a un canal'); const l = [...chans.get(active.id).peers].filter(([,ts]) => now()-ts < 3600).map(([p]) => '@'+whoOf(p)); return sys(l.length ? 'activos (1h): ' + l.join(', ') : 'nadie todavía'); }
+    case '/block': { const p = findPeer(arg); return p ? block(p) : sys('no encontrado'); }
+    case '/clear': if(active?.t==='ch') chans.get(active.id).msgs = []; else if(active) dmOf(active.id).msgs = []; return render();
+    case '/panic': return panic();
+    default: sys('comando desconocido. Escribe /help');
+  }
+}
+
+// ---------- render ----------
+const sysLines = [];
+function sys(t){ sysLines.push({ ts:now(), sys:t, ctx: active?.id }); render(); }
+function fmt(text){
+  return esc(text).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener" style="color:var(--cy)">$1</a>')
+    .replace(/@([\w#-]+)/g, (m, n) => n.toLowerCase().startsWith(nick.toLowerCase()) ? `<span class="at">${m}</span>` : m);
+}
+function render(){
+  const log = $('log'), stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
+  let msgs = [];
+  if(!active){ $('ctitle').textContent = 'Sin canal'; $('csub').textContent = 'Únete a tu zona en el panel izquierdo o escribe /help'; }
+  else if(active.t==='ch'){ msgs = chans.get(active.id).msgs; $('ctitle').innerHTML = '<span class="hash" style="color:var(--mut)">#</span>' + active.id + ' <span class="sz">' + ghSize(active.id) + '</span>';
+    const n = chans.get(active.id).peers.size; $('csub').textContent = n + (n===1?' persona vista':' personas vistas') + ' · mensajes efímeros vía Nostr'; }
+  else { msgs = dmOf(active.id).msgs; $('ctitle').innerHTML = avatar(active.id,'sm') + esc(whoOf(active.id)) + ico('lock','color:var(--acc)'); $('csub').textContent = 'Cifrado de extremo a extremo (NIP-44) · solo lo ven ustedes dos'; }
+  const all = [...msgs, ...sysLines.filter(s => s.ctx === active?.id)].sort((a,b) => a.ts - b.ts);
+  let prev = null;
+  log.innerHTML = all.map(m => {
+    let out = '';
+    if(!prev || m.ts - prev.ts > 300) out += `<div class="sep">${dayLabel(m.ts)} ${hhmm(m.ts)}</div>`;
+    if(m.sys){ prev = m; return out + `<div class="sys${m.sys.startsWith('comandos:')?' help':''}">${esc(m.sys)}</div>`; }
+    const mine = m.pk === pk, ment = !mine && m.text.toLowerCase().includes('@' + nick.toLowerCase());
+    const first = !prev || prev.sys || prev.pk !== m.pk || m.ts - prev.ts > 180;
+    prev = m;
+    const ack = mine ? (acks.get(m.id)?.size ? `<span class="ack ok" data-ack="${m.id}">Entregado · ${acks.get(m.id).size} relays</span>` : `<span class="ack" data-ack="${m.id}">Enviando…</span>`) : '';
+    const who = !mine && first ? `<div class="who"><b data-pk="${m.pk}" style="color:${color(m.pk)}">${esc(names.get(m.pk)||'anon')}</b><span style="color:var(--ter)">#${m.pk.slice(-4)}</span></div>` : '';
+    const av = mine ? '' : (first ? avatar(m.pk) : '<span class="gap"></span>');
+    return out + `<div class="m${mine?' mine':''}${first?' first':''}${ment?' ment':''}${m.id===selId?' sel':''}" data-id="${m.id}" title="${hhmm(m.ts)}">${who}<div class="line">${av}<div class="bub">${m.enc?ico('lock','width:12px;height:12px;opacity:.7;margin-right:4px'):''}${fmt(m.text)}</div></div>${ack}</div>`;
+  }).join('') || '<div class="sys">Todavía no hay mensajes aquí. ¡Rompe el hielo!</div>';
+  if(stick) log.scrollTop = log.scrollHeight;
+  lists();
+}
+function lists(){
+  $('chlist').innerHTML = [...chans].map(([g,c]) => `<div class="item ${active?.t==='ch'&&active.id===g?'act':''}" data-ch="${g}"><span class="hash">#</span>${g} <span class="sz">${ghSize(g)}</span>${c.unread?`<span class="n">${c.unread}</span>`:''}<span class="x" data-leave="${g}" title="salir">✕</span></div>`).join('') || '<div class="empty">Ninguno todavía</div>';
+  if(dms.size) $('dmlist').innerHTML = [...dms].map(([p,d]) => `<div class="item ${active?.t==='dm'&&active.id===p?'act':''}" data-dm="${p}">${avatar(p,'sm')}${esc(whoOf(p))}${d.unread?`<span class="n">${d.unread}</span>`:''}</div>`).join('');
+  const tot = [...chans.values(), ...dms.values()].reduce((s,c) => s + c.unread, 0);
+  document.title = (tot ? `(${tot}) ` : '') + 'respchat';
+}
+function ident(){
+  $('mynick').innerHTML = esc(nick) + '<span style="color:var(--ter);font-weight:400">#' + pk.slice(-4) + '</span>';
+  $('myav').style.background = color(pk); $('myav').textContent = nick[0];
+  $('myfp').textContent = pk.slice(0,12) + '…' + pk.slice(-6); $('myfp').title = 'tu llave pública:\n' + pk;
+  $('bkeep').innerHTML = ico('key') + (localStorage.getItem('rc_sk') ? 'Guardada' : 'Guardar');
+}
+function inspect(id){
+  const ev = events.get(id); if(!ev) return;
+  selId = id; render(); tab('insp'); $('app').classList.add('sr');
+  const okSig = verifyEvent({ ...ev }), okId = getEventHash(ev) === ev.id, rs = acks.get(id);
+  const enc = ev.kind === DMKIND;
+  $('insp').innerHTML = `<div class="group">
+    <div class="chk ${okId?'ok':'bad'}">El id es el hash SHA-256 del contenido: nadie lo modificó</div>
+    <div class="chk ${okSig?'ok':'bad'}">Firma Schnorr válida para la llave ${ev.pubkey.slice(0,10)}…</div>
+    <div class="chk ok">Tipo ${ev.kind} · ${enc ? 'privado cifrado NIP-44' : 'canal de zona efímero'}</div>
+    ${enc ? '<div class="chk ok">El contenido viajó cifrado: el relay solo vio el texto de abajo</div>' : ''}
+    ${rs ? `<div class="chk ok">Aceptado por ${rs.size} relay(s): ${[...rs].map(u=>u.replace('wss://','')).join(', ')}</div>` : ''}
+    </div>
+    <h3>Paquete real (JSON)</h3><pre>${esc(JSON.stringify(ev, null, 2))}</pre>
+    <h3>Qué significa cada campo</h3>
+    <div class="group"><table><tr><td>id</td><td>huella única del mensaje</td></tr><tr><td>pubkey</td><td>quién lo firmó</td></tr><tr><td>created_at</td><td>hora (segundos desde 1970)</td></tr><tr><td>kind</td><td>tipo de evento</td></tr><tr><td>tags</td><td>g = zona · n = apodo · p = destinatario</td></tr><tr><td>content</td><td>el texto${enc?' (cifrado)':''}</td></tr><tr><td>sig</td><td>firma digital</td></tr></table></div>`;
+}
+function tab(t){ document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t===t)); document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id==='p-'+t)); }
+
+// ---------- eventos de la interfaz ----------
+const cap = s => s[0].toUpperCase() + s.slice(1);
+$('lvls').innerHTML = LEVELS.map(l => `<button data-lv="${l[0]}">${ico('pin')}<span>${cap(l[0])}<small>${l[2]}</small></span></button>`).join('');
+$('gtab').innerHTML = '<tr><th>Nivel</th><th>Letras</th><th>Tamaño</th></tr>' + LEVELS.map(l => `<tr><td>${cap(l[0])}</td><td>${l[1]}</td><td>${l[2]}</td></tr>`).join('');
+const setThemeIcon = () => $('btheme').innerHTML = ico(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon');
+$('btheme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; localStorage.setItem('rc_theme', t); setThemeIcon(); };
+setThemeIcon();
+$('lvls').onclick = e => { const b = e.target.closest('[data-lv]'); if(b) local(b.dataset.lv); };
+$('chlist').onclick = e => { const x = e.target.closest('[data-leave]'); if(x) return leave(x.dataset.leave); const i = e.target.closest('[data-ch]'); if(i) open('ch', i.dataset.ch); };
+$('dmlist').onclick = e => { const i = e.target.closest('[data-dm]'); if(i) open('dm', i.dataset.dm); };
+$('bjoin').onclick = () => { const g = prompt('código de zona (geohash), ej: d2g6'); if(g) join(g); };
+$('bnick').onclick = () => { const n = prompt('nuevo apodo', nick); if(n) setNick(n); };
+$('bkeep').onclick = () => { if(localStorage.getItem('rc_sk')){ localStorage.removeItem('rc_sk'); sys('identidad olvidada: al recargar tendrás una nueva'); } else { localStorage.setItem('rc_sk', hex(sk)); sys('identidad guardada en este navegador: los demás te reconocerán al volver'); } ident(); };
+$('bpanic').onclick = () => confirm('¿Borrar todo y generar identidad nueva?') && panic();
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => tab(b.dataset.t));
+$('tl').onclick = () => $('app').classList.toggle('sl');
+$('tr').onclick = () => $('app').classList.toggle('sr');
+
+const pop = $('pop');
+$('log').onclick = e => {
+  const n = e.target.closest('[data-pk]');
+  if(n && n.dataset.pk !== pk){
+    const p = n.dataset.pk; e.stopPropagation();
+    pop.innerHTML = `<div class="ph">${avatar(p,'sm')}${esc(whoOf(p))}</div><button data-a="dm">${ico('lock')}Mensaje privado</button><button data-a="at">${ico('at')}Mencionar</button><button data-a="bl" class="danger">${ico('block')}Bloquear</button>`;
+    pop.style.display = 'block'; pop.style.left = Math.min(e.clientX, innerWidth-200) + 'px'; pop.style.top = e.clientY + 'px';
+    pop.onclick = ev => { const a = ev.target.closest('[data-a]')?.dataset.a; if(!a) return; pop.style.display='none';
+      if(a==='dm') open('dm', p); if(a==='bl') block(p); if(a==='at'){ $('in').value += '@' + whoOf(p) + ' '; $('in').focus(); } };
+    return;
+  }
+  const m = e.target.closest('[data-id]'); if(m) inspect(m.dataset.id);
+};
+document.addEventListener('click', e => { if(!pop.contains(e.target)) pop.style.display='none'; });
+
+const inp = $('in');
+inp.oninput = () => {
+  const v = inp.value, h = $('hint');
+  if(v.startsWith('/') && !v.includes(' ')){ const l = CMDS.filter(c => c[0].startsWith(v)); h.style.display = l.length ? 'block' : 'none'; h.innerHTML = l.map(c => `<div><b>${c[0]}</b>${esc(c[1])} — ${c[2]}</div>`).join(''); }
+  else h.style.display = 'none';
+};
+inp.onkeydown = e => { if(e.key==='Tab' && inp.value.startsWith('/')){ e.preventDefault(); const c = CMDS.find(c => c[0].startsWith(inp.value)); if(c) inp.value = c[0] + ' '; inp.oninput(); } };
+$('f').onsubmit = e => { e.preventDefault(); const t = inp.value.trim(); inp.value=''; $('hint').style.display='none'; if(!t) return; t.startsWith('/') ? command(t) : send(t); if('Notification' in window && Notification.permission==='default') Notification.requestPermission(); };
+
+// ---------- tutorial ----------
+const TOUR = [
+  ['chat', 'Bienvenido a respchat', 'Un chat por zonas, sin cuentas y sin servidor propio. Todo lo que pasa lo puedes ver en vivo en el panel derecho. Te lo enseño en 30 segundos.'],
+  ['key', 'Tu identidad', 'Arriba a la izquierda está tu identidad: un apodo y una llave criptográfica creada ahora mismo en tu navegador. No pedimos correo ni teléfono. Si pulsas Pánico, todo desaparece.'],
+  ['pin', 'Únete a tu zona', 'Elige bloque, barrio, ciudad… Tu ubicación se convierte en un código corto de zona y entras al chat de la gente cercana. Tus coordenadas nunca salen del navegador.'],
+  ['wave', 'Mira la red', 'En la pestaña Red verás el radar: los puntos azules son tus mensajes saliendo hacia los relays y los verdes los que llegan. Tus mensajes muestran «Entregado» cuando los relays los aceptan.'],
+  ['lock', 'Inspecciona y habla en privado', 'Toca cualquier mensaje para ver el paquete real y la verificación de su firma. Toca un nombre para escribirle en privado: el mensaje viaja cifrado.'],
+];
+let ti = 0;
+function tour(i){ ti = i; if(i >= TOUR.length){ $('tour').style.display='none'; localStorage.setItem('rc_tour','1'); return; }
+  $('tour').style.display='grid'; $('ticon').innerHTML = ico(TOUR[i][0]); $('tt').textContent = TOUR[i][1]; $('tp').textContent = TOUR[i][2];
+  $('td').innerHTML = TOUR.map((_,j) => `<i class="${j===i?'on':''}"></i>`).join(''); $('tnext').textContent = i===TOUR.length-1 ? 'Empezar' : 'Siguiente'; }
+$('tnext').onclick = () => tour(ti+1); $('tskip').onclick = () => tour(TOUR.length); $('btour').onclick = () => tour(0);
+
+// ---------- arranque ----------
+ident(); drawRadar(); relayTable(); RELAYS.forEach(connect);
+const h = location.hash.slice(1).toLowerCase();
+for(const g of JSON.parse(localStorage.getItem('rc_chans') || '[]')) join(g, false);
+if(validGh(h)) join(h); else if(chans.size) open('ch', chans.keys().next().value); else render();
+if(!localStorage.getItem('rc_tour')) tour(0);
 </script>
 </body>
 </html>
