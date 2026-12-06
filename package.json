@@ -1,0 +1,11 @@
+{
+  "name": "respchat",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chat efímero por zonas (geohash) sobre Nostr, inspirado en bitchat",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs"
+  }
+}

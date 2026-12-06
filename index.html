@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>respchat</title>
+<style>
+:root{--g:#00ff66;--dim:#0a7a3a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:var(--g);font:14px/1.45 ui-monospace,Menlo,Consolas,monospace}
+#app{display:flex;flex-direction:column;height:100%}
+header{padding:8px 12px;border-bottom:1px solid var(--dim);display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+header b{font-size:16px}#ch{color:#fff}#st{margin-left:auto;color:var(--dim)}
+#log{flex:1;overflow-y:auto;padding:10px 12px;white-space:pre-wrap;word-break:break-word}
+.sys{color:#888}.me{color:#ff0}.ts{color:var(--dim)}.nick{color:#0cf}
+form{display:flex;border-top:1px solid var(--dim)}
+#in{flex:1;background:#000;color:var(--g);border:0;padding:14px 12px;font:inherit;outline:none}
+button{background:#000;color:var(--g);border:0;border-left:1px solid var(--dim);padding:0 18px;font:inherit;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><b>respchat</b><span>@<span id="nk"></span></span><span id="ch">sin canal</span><span id="st">conectando…</span></header>
+  <div id="log"></div>
+  <form id="f"><input id="in" autocomplete="off" placeholder="mensaje o /help"><button>enviar</button></form>
+</div>
+<script type="module">
+import { generateSecretKey, getPublicKey, finalizeEvent, verifyEvent } from 'https://esm.sh/nostr-tools@2.7.0/pure';
+
+const RELAYS = ['wss://relay.damus.io','wss://nos.lol','wss://relay.primal.net','wss://offchain.pub'];
+const KIND = 20000; // evento efímero de canal geohash
+const $ = id => document.getElementById(id), log = $('log');
+
+let sk = generateSecretKey(), pk = getPublicKey(sk);
+let nick = localStorage.getItem('bc_nick') || 'anon' + Math.floor(1000 + Math.random()*9000);
+let channel = null, subId = null;
+const sockets = [], seen = new Set(), blocked = new Set(), peers = new Map();
+$('nk').textContent = nick;
+
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const hhmm = ts => new Date(ts*1000).toTimeString().slice(0,5);
+function line(html, cls=''){ const d=document.createElement('div'); d.className=cls; d.innerHTML=html; log.appendChild(d); log.scrollTop=log.scrollHeight; }
+const sys = t => line('* ' + esc(t), 'sys');
+
+// ---- geohash ----
+const B32 = '0123456789bcdefghjkmnpqrstuvwxyz';
+function geohash(lat, lon, p){
+  let la=[-90,90], lo=[-180,180], h='', bit=0, ch=0, even=true;
+  while(h.length < p){
+    const r = even ? lo : la, v = even ? lon : lat, m = (r[0]+r[1])/2;
+    if(v >= m){ ch=(ch<<1)|1; r[0]=m; } else { ch=ch<<1; r[1]=m; }
+    even = !even;
+    if(++bit === 5){ h += B32[ch]; bit=0; ch=0; }
+  }
+  return h;
+}
+const validGh = g => /^[0-9b-hjkmnp-z]{2,8}$/.test(g);
+const LEVELS = { bloque:7, barrio:6, ciudad:5, provincia:4, region:2 };
+
+// ---- relays ----
+const openSocks = () => sockets.filter(s => s.readyState === 1);
+const status = () => $('st').textContent = openSocks().length + '/' + RELAYS.length + ' relays';
+function req(ws){
+  ws.send(JSON.stringify(['REQ', subId, { kinds:[KIND], '#g':[channel], since: Math.floor(Date.now()/1000) - 3600, limit: 100 }]));
+}
+function connectOne(url){
+  const ws = new WebSocket(url); sockets.push(ws);
+  ws.onopen = () => { status(); if(channel) req(ws); };
+  ws.onmessage = e => { let m; try{ m = JSON.parse(e.data); }catch{ return; } if(m[0]==='EVENT' && m[1]===subId) onEvent(m[2]); };
+  ws.onerror = () => {};
+  ws.onclose = () => { sockets.splice(sockets.indexOf(ws),1); status(); setTimeout(() => connectOne(url), 5000); };
+}
+
+function join(g){
+  if(subId) openSocks().forEach(s => s.send(JSON.stringify(['CLOSE', subId])));
+  channel = g; subId = 'bc' + Math.random().toString(36).slice(2,10); peers.clear();
+  $('ch').textContent = '#' + g; location.hash = g;
+  openSocks().forEach(req);
+  sys('entraste a #' + g + ' (mensajes efímeros vía Nostr)');
+}
+
+function onEvent(ev){
+  if(!ev || seen.has(ev.id)) return; seen.add(ev.id);
+  if(ev.kind !== KIND || !verifyEvent(ev)) return;
+  const tag = k => (ev.tags.find(t => t[0]===k) || [])[1];
+  if(tag('g') !== channel) return;
+  const who = String(tag('n') || 'anon').slice(0,32) + '#' + ev.pubkey.slice(-4);
+  peers.set(ev.pubkey, { who, last: ev.created_at });
+  if(blocked.has(ev.pubkey)) return;
+  const mine = ev.pubkey === pk;
+  line(`<span class=ts>[${hhmm(ev.created_at)}]</span> <span class="${mine?'me':'nick'}">&lt;@${esc(who)}&gt;</span> ${esc(String(ev.content).slice(0,2000))}`);
+}
+
+function send(text){
+  if(!channel) return sys('primero entra a un canal: /local o /j <geohash>');
+  const o = openSocks(); if(!o.length) return sys('sin relays conectados, reintentando…');
+  const ev = finalizeEvent({ kind:KIND, created_at:Math.floor(Date.now()/1000), tags:[['g',channel],['n',nick]], content:text }, sk);
+  const msg = JSON.stringify(['EVENT', ev]); o.forEach(s => s.send(msg)); onEvent(ev);
+}
+
+function local(level='ciudad'){
+  const p = LEVELS[level]; if(!p) return sys('niveles: ' + Object.keys(LEVELS).join(', '));
+  if(!navigator.geolocation) return sys('geolocalización no disponible, usa /j <geohash>');
+  sys('pidiendo ubicación (' + level + ')…');
+  navigator.geolocation.getCurrentPosition(
+    pos => join(geohash(pos.coords.latitude, pos.coords.longitude, p)),
+    err => sys('sin ubicación: ' + err.message + '. Usa /j <geohash>'),
+    { timeout:15000, maximumAge:600000 });
+}
+
+const findPeer = name => [...peers].find(([,v]) => v.who.toLowerCase().startsWith(name.toLowerCase().replace(/^@/,'')));
+
+const HELP = `comandos:
+  /local [bloque|barrio|ciudad|provincia|region]  canal de tu zona (por defecto ciudad)
+  /j <geohash>       entrar a un canal concreto (ej: /j d2g6)
+  /nick <nombre>     cambiar tu apodo
+  /who               quién ha hablado en este canal
+  /block <nick>      ocultar a alguien · /unblock <nick>
+  /clear             limpiar pantalla
+  /panic             borrar todo y generar identidad nueva`;
+
+function command(t){
+  const [c, ...a] = t.trim().split(/\s+/), arg = a.join(' ');
+  switch(c){
+    case '/help': return sys(HELP);
+    case '/local': return local(arg || 'ciudad');
+    case '/j': case '/join': { const g = arg.toLowerCase().replace('#',''); return validGh(g) ? join(g) : sys('geohash inválido (2-8 caracteres)'); }
+    case '/nick': if(!arg) return sys('uso: /nick <nombre>'); nick = arg.slice(0,32); localStorage.setItem('bc_nick', nick); $('nk').textContent = nick; return sys('ahora eres @' + nick);
+    case '/who': { const now = Date.now()/1000; const l = [...peers.values()].filter(p => now - p.last < 3600).map(p => '@' + p.who); return sys(l.length ? 'activos (1h): ' + l.join(', ') : 'nadie todavía'); }
+    case '/block': { const p = findPeer(arg); if(!p) return sys('no encontrado'); blocked.add(p[0]); return sys('bloqueado @' + p[1].who); }
+    case '/unblock': { const p = findPeer(arg); if(!p) return sys('no encontrado'); blocked.delete(p[0]); return sys('desbloqueado @' + p[1].who); }
+    case '/clear': log.innerHTML = ''; return;
+    case '/panic': sk = generateSecretKey(); pk = getPublicKey(sk); localStorage.clear(); nick = 'anon' + Math.floor(1000 + Math.random()*9000); $('nk').textContent = nick; log.innerHTML = ''; blocked.clear(); return sys('identidad nueva generada');
+    default: return sys('comando desconocido. /help');
+  }
+}
+
+$('f').onsubmit = e => { e.preventDefault(); const t = $('in').value.trim(); $('in').value = ''; if(!t) return; t.startsWith('/') ? command(t) : send(t); };
+
+RELAYS.forEach(connectOne);
+sys('respchat: chat efímero, sin cuentas. Escribe /local para unirte a tu zona o /help.');
+const h = location.hash.slice(1).toLowerCase(); if(validGh(h)) setTimeout(() => join(h), 800);
+</script>
+</body>
+</html>
